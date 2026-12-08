@@ -255,7 +255,8 @@ function M.mask_prompt(buffer, window)
     vim.wo[window].conceallevel = 2
     vim.wo[window].concealcursor = "nvic"
     ui.winhighlight(window, {
-      NormalFloat = "ProudBackground",
+      NormalFloat = "ProudPanel",
+      NormalNC = "ProudPanel",
       FloatBorder = "ProudBorder",
       Conceal = "ProudAccentText",
     })
@@ -317,7 +318,10 @@ function M.open(state, options)
   local buffer, window = ui.open_float(view, "proud://credentials", {
     width = 68,
     height = #view.lines + 2,
-    border = "none",
+    border = "rounded",
+    border_group = "ProudBorder",
+    normal_group = "ProudPanel",
+    winblend = 0,
   })
   state.buffer = buffer
   state.window = window
@@ -337,8 +341,7 @@ function M.open(state, options)
     border = "rounded",
     focusable = true,
   })
-  ui.winhighlight(prompt_window, { NormalFloat = "ProudBackground", FloatBorder = "ProudBorder" })
-  ui.window_options(prompt_window, { signcolumn = "yes" })
+  ui.window_options(prompt_window, { signcolumn = "yes", winblend = 0 })
   state.prompt_buffer = prompt_buffer
   state.prompt_window = prompt_window
   local lifecycle = ui.create_scene_lifecycle({

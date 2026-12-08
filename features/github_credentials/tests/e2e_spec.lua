@@ -19,12 +19,19 @@ return function(test)
     end,
   })
 
+  local original_winblend = vim.go.winblend
+  vim.go.winblend = 35
   local buffer, window = feature.open(state)
+  vim.go.winblend = original_winblend
   test.truthy(vim.api.nvim_buf_is_valid(buffer))
   test.truthy(vim.api.nvim_win_is_valid(window))
   local config = vim.api.nvim_win_get_config(window)
   test.eq("editor", config.relative)
-  test.truthy(not config.border or #config.border == 0, "credential modal has no outline")
+  test.truthy(config.border and #config.border > 0, "credential modal retains an outline")
+  test.contains(vim.wo[window].winhighlight, "FloatBorder:ProudBorder", "modal outline is neutral")
+  test.contains(vim.wo[window].winhighlight, "NormalNC:ProudPanel", "unfocused modal keeps its panel background")
+  test.eq(0, vim.wo[window].winblend, "modal is opaque despite global blending")
+  test.eq(0, vim.wo[state.prompt_window].winblend, "input bar is opaque")
   test.eq(nil, state.header, "credential modal has no floating title")
   test.eq(nil, state.prompt_header, "token bar has no overlapping label")
   test.eq(math.floor((vim.o.lines - config.height) / 2), config.row, "credential modal is vertically centered")

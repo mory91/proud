@@ -21,8 +21,12 @@ function M.open_float(view, name, options)
     style = "minimal",
     border = options.border or "rounded",
   })
-  ui_window.winhighlight(window, { NormalFloat = "ProudBackground", FloatBorder = "ProudAccent" })
-  ui_window.options(window, { cursorline = true })
+  ui_window.winhighlight(window, {
+    NormalFloat = options.normal_group or "ProudBackground",
+    NormalNC = options.normal_group,
+    FloatBorder = options.border_group or "ProudAccent",
+  })
+  ui_window.options(window, { cursorline = true, winblend = options.winblend })
   vim.b[buffer].proud_title = ui_window.title_for(name)
   vim.wo[window].statusline = "%#ProudAccent# PROUD %#ProudPanel# Help available"
   ui_render.render(buffer, view)
