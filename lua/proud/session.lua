@@ -43,7 +43,62 @@ function M.configure(options)
   M.viewer_login = nil
 end
 
+local function accept_token(token)
+  M.options.token = token
+  M.options.token_path = M.options.token_path or M.options.token_file
+  M.options.token_file = nil
+  M.provider = provider_module.default(M.options)
+  M.viewer_login = nil
+  M.credentials_ready = true
+end
+
+-- Explicit re-authentication always asks for a replacement, even when a
+-- configured, saved, or helper credential is available.
+function M.auth()
+  if M.auth_state and M.auth_state.prompt_window
+    and vim.api.nvim_win_is_valid(M.auth_state.prompt_window) then
+    vim.api.nvim_set_current_win(M.auth_state.prompt_window)
+    return M.auth_state
+  end
+  local credentials = loader.load("github_credentials")
+  credentials.reset()
+  M.credentials_ready = false
+  M.viewer_login = nil
+  M.options = M.options or {}
+  local token_path = M.options.token_path or M.options.token_file
+  M.options.token = nil
+  M.provider = provider_module.default(M.options)
+  local state
+  state = credentials.create({
+    token_path = token_path,
+    reauth = true,
+    validate = function(token, callback)
+      local provider = provider_module.default(vim.tbl_extend("force", M.options, {
+        token = token,
+        token_file = nil,
+      }))
+      provider:validate_access(callback)
+    end,
+    on_success = function(token)
+      if M.auth_state ~= state then return end
+      M.auth_state = nil
+      accept_token(token)
+      vim.notify("GitHub authentication updated. Run :Proud prs to continue.", vim.log.levels.INFO, { title = "proud" })
+    end,
+    on_cancel = function()
+      if M.auth_state == state then M.auth_state = nil end
+    end,
+  })
+  M.auth_state = state
+  credentials.open(state)
+  return state
+end
+
 local function with_credentials(action)
+  if M.auth_state then
+    M.auth()
+    return
+  end
   if M.credentials_ready then
     action()
     return
@@ -70,13 +125,7 @@ local function with_credentials(action)
         end)
       end)
     end,
-    on_success = function(token)
-      M.options.token = token
-      M.options.token_file = nil
-      M.provider = provider_module.default(M.options)
-      M.viewer_login = nil
-      M.credentials_ready = true
-    end,
+    on_success = accept_token,
   }, function(ok, result)
     if not ok then
       fail(result and result.message or "GitHub credential entry was cancelled")

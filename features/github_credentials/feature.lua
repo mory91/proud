@@ -143,7 +143,7 @@ function M.render(state)
     v:spans("Validating GitHub repository access…")
     v:spans("This page will close when validation succeeds.")
   else
-    v:spans("No reusable credential is available.")
+    v:spans(state.options and state.options.reauth and "Enter a replacement GitHub token." or "No reusable credential is available.")
     v:spans(
       "type the token in the page below", "ProudAccentText",
       " with ", nil,
@@ -201,6 +201,10 @@ function M.submit(state, value, options, callback)
     client:get_repository(done)
   end
   validate(token, function(ok, result)
+    -- A cancelled/closed modal must not save an in-flight submission.
+    if state.close_reason or (state.lifecycle and state.lifecycle.closed()) then
+      return
+    end
     if not ok then
       state.error = sanitize_error(result)
       state.busy = false
