@@ -8,7 +8,6 @@ local M = {
 
 local session_token = nil
 local uv = vim.uv or vim.loop
-local separator = string.rep("─", 58)
 local prompt_sign_namespace = vim.api.nvim_create_namespace("proud_credentials_prompt_sign")
 local prompt_sign_mark_id = 1
 
@@ -131,8 +130,6 @@ end
 -- credentials memory SLA path, where per-render tables add up.
 function M.render(state)
   local v = ui.view.new()
-  v:spans("proud credentials", "ProudAccentText")
-  v:spans(separator)
   v:spans("GitHub token required", "ProudAccentText")
   if state.error then
     v:spans("Error", "ProudDangerText", "  " .. state.error)
@@ -259,7 +256,7 @@ function M.mask_prompt(buffer, window)
     vim.wo[window].concealcursor = "nvic"
     ui.winhighlight(window, {
       NormalFloat = "ProudBackground",
-      FloatBorder = "ProudAccent",
+      FloatBorder = "ProudBorder",
       Conceal = "ProudAccentText",
     })
   end
@@ -287,9 +284,6 @@ local function close_windows(state)
     state.lifecycle.close()
     return
   end
-  if state.prompt_header and vim.api.nvim_win_is_valid(state.prompt_header.window) then
-    pcall(vim.api.nvim_win_close, state.prompt_header.window, true)
-  end
   if state.prompt_window and vim.api.nvim_win_is_valid(state.prompt_window) then
     pcall(vim.api.nvim_win_close, state.prompt_window, true)
   end
@@ -299,20 +293,9 @@ local function close_windows(state)
   if state.window and vim.api.nvim_win_is_valid(state.window) then
     pcall(vim.api.nvim_win_close, state.window, true)
   end
-  if state.header and vim.api.nvim_win_is_valid(state.header.window) then
-    pcall(vim.api.nvim_win_close, state.header.window, true)
-  end
-  if state.prompt_header and vim.api.nvim_buf_is_valid(state.prompt_header.buffer) then
-    pcall(vim.api.nvim_buf_delete, state.prompt_header.buffer, { force = true })
-  end
-  if state.header and vim.api.nvim_buf_is_valid(state.header.buffer) then
-    pcall(vim.api.nvim_buf_delete, state.header.buffer, { force = true })
-  end
   if state.buffer and vim.api.nvim_buf_is_valid(state.buffer) then
     pcall(vim.api.nvim_buf_delete, state.buffer, { force = true })
   end
-  state.prompt_header = nil
-  state.header = nil
   state.prompt_window = nil
   state.prompt_buffer = nil
   state.window = nil
@@ -331,20 +314,13 @@ end
 function M.open(state, options)
   state.options = vim.tbl_extend("force", state.options or {}, options or {})
   local view = M.render(state)
-  local buffer, window, header = ui.open_float(view, "proud://credentials", {
+  local buffer, window = ui.open_float(view, "proud://credentials", {
     width = 68,
     height = #view.lines + 2,
-    header = {
-      buffer_name = "proud://headers/credentials",
-      title = "proud credentials",
-      text = "proud credentials",
-      text_group = "ProudAccentText",
-      normal_group = "ProudBackground",
-    },
+    border = "none",
   })
   state.buffer = buffer
   state.window = window
-  state.header = header
   local modal_config = vim.api.nvim_win_get_config(window)
   -- Unnamed and never reused; no undo history so the token is not retained.
   local prompt_buffer = ui.buffer(nil, {
@@ -361,22 +337,12 @@ function M.open(state, options)
     border = "rounded",
     focusable = true,
   })
-  ui.winhighlight(prompt_window, { NormalFloat = "ProudBackground", FloatBorder = "ProudAccent" })
+  ui.winhighlight(prompt_window, { NormalFloat = "ProudBackground", FloatBorder = "ProudBorder" })
   ui.window_options(prompt_window, { signcolumn = "yes" })
-  local prompt_header = ui.open_pane_header(prompt_window, {
-    buffer_name = "proud://headers/token",
-    title = "token",
-    text = "Token",
-    text_group = "ProudAccentText",
-      normal_group = "ProudBackground",
-  })
   state.prompt_buffer = prompt_buffer
   state.prompt_window = prompt_window
-  state.prompt_header = prompt_header
   local lifecycle = ui.create_scene_lifecycle({
     on_close = function()
-      state.prompt_header = nil
-      state.header = nil
       state.prompt_window = nil
       state.prompt_buffer = nil
       state.window = nil
@@ -387,10 +353,10 @@ function M.open(state, options)
       end
     end,
   })
-  for _, value in ipairs({ buffer, state.header and state.header.buffer, prompt_buffer, prompt_header.buffer }) do
+  for _, value in ipairs({ buffer, prompt_buffer }) do
     lifecycle.track_buffer(value)
   end
-  for _, value in ipairs({ window, state.header and state.header.window, prompt_window, prompt_header.window }) do
+  for _, value in ipairs({ window, prompt_window }) do
     lifecycle.track_window(value)
   end
   state.lifecycle = lifecycle

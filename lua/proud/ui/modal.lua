@@ -19,7 +19,7 @@ function M.open_float(view, name, options)
     width = width,
     height = height,
     style = "minimal",
-    border = "rounded",
+    border = options.border or "rounded",
   })
   ui_window.winhighlight(window, { NormalFloat = "ProudBackground", FloatBorder = "ProudAccent" })
   ui_window.options(window, { cursorline = true })

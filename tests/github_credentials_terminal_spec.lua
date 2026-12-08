@@ -31,6 +31,9 @@ local centered = config.relative == "editor"
   and config.row == math.floor((vim.o.lines - config.height) / 2)
   and config.col == math.floor((vim.o.columns - config.width) / 2)
 local visible = table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n"):find("GitHub token required", 1, true) ~= nil
+local clean = (not config.border or #config.border == 0)
+  and state.header == nil and state.prompt_header == nil
+  and not table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n"):find("proud credentials", 1, true)
 vim.api.nvim_echo({
-  { centered and visible and "CREDENTIALS_MODAL_CENTERED" or "CREDENTIALS_MODAL_FAIL" },
+  { centered and visible and clean and "CREDENTIALS_MODAL_CENTERED" or "CREDENTIALS_MODAL_FAIL" },
 }, false, {})

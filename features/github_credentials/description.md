@@ -4,6 +4,8 @@ Gate live GitHub scenes behind validated, reusable authentication. When no usabl
 
 `:Proud auth` explicitly clears the cached login and opens the existing masked prompt without resolving configured, environment, stored, or helper credentials. It validates the entered replacement against the repository before saving and rebuilding the session provider. Rejection and cancellation preserve the saved credential. Repeating the command focuses the existing prompt; a validation response arriving after the prompt closes cannot save or activate a token.
 
+The credential modal has no outer outline or Proud title. The masked input has a neutral border and no floating Token label, avoiding text overlapping its border.
+
 ## Related Code
 
 - `feature.lua` resolves, validates, securely persists, and prompts for GitHub tokens.
