@@ -19,11 +19,21 @@ return function(test)
     end,
   })
 
+  local original_winblend = vim.go.winblend
+  vim.go.winblend = 35
   local buffer, window = feature.open(state)
+  vim.go.winblend = original_winblend
   test.truthy(vim.api.nvim_buf_is_valid(buffer))
   test.truthy(vim.api.nvim_win_is_valid(window))
   local config = vim.api.nvim_win_get_config(window)
   test.eq("editor", config.relative)
+  test.truthy(config.border and #config.border > 0, "credential modal retains an outline")
+  test.contains(vim.wo[window].winhighlight, "FloatBorder:ProudBorder", "modal outline is neutral")
+  test.contains(vim.wo[window].winhighlight, "NormalNC:ProudPanel", "unfocused modal keeps its panel background")
+  test.eq(0, vim.wo[window].winblend, "modal is opaque despite global blending")
+  test.eq(0, vim.wo[state.prompt_window].winblend, "input bar is opaque")
+  test.eq(nil, state.header, "credential modal has no floating title")
+  test.eq(nil, state.prompt_header, "token bar has no overlapping label")
   test.eq(math.floor((vim.o.lines - config.height) / 2), config.row, "credential modal is vertically centered")
   test.eq(math.floor((vim.o.columns - config.width) / 2), config.col, "credential modal is horizontally centered")
   test.truthy(vim.api.nvim_buf_is_valid(state.prompt_buffer), "credential page owns an input buffer")
@@ -31,6 +41,7 @@ return function(test)
   local prompt_config = vim.api.nvim_win_get_config(state.prompt_window)
   test.eq("editor", prompt_config.relative)
   test.eq(1, prompt_config.height, "credential input is a one-line prompt window")
+  test.contains(vim.wo[state.prompt_window].winhighlight, "FloatBorder:ProudBorder", "input uses a neutral border")
   test.eq(config.width, prompt_config.width)
   test.eq(config.col, prompt_config.col)
   test.eq(config.row + config.height + 1, prompt_config.row, "input window sits below the credential details")
@@ -148,4 +159,64 @@ return function(test)
   test.eq(false, resolve_options.credential, "session preserves credential-helper configuration")
   feature.resolve_candidate = original_resolve_candidate
   vim.cmd("silent! tabclose!")
+
+  -- Exercise the public command with an already authenticated session and
+  -- a delayed repository response: replacements are never trusted early.
+  local validation_reply
+  fake_client.get_repository = function(_, callback)
+    validation_reply = callback
+  end
+  require("proud").setup({ provider = {
+    token = "configured-old-token",
+    token_file = token_path,
+    repository = "acme/widget",
+    client = fake_client,
+    background_checkout = false,
+  } })
+  session.credentials_ready = true
+  session.viewer_login = "old-viewer"
+  local original_default = require("proud.provider").default
+  local candidate
+  require("proud.provider").default = function(options)
+    candidate = options.token
+    return original_default(options)
+  end
+  vim.cmd("Proud auth")
+  vim.cmd("stopinsert")
+  local auth = session.auth_state
+  test.truthy(auth and vim.api.nvim_win_is_valid(auth.prompt_window), "Proud auth opens the token prompt despite existing credentials")
+  test.eq(token_path, auth.token_path, "reauth respects custom credential files")
+  test.eq(false, session.credentials_ready)
+  test.eq(nil, session.viewer_login)
+  test.eq(nil, session.options.token, "reauth clears the in-memory provider token")
+  vim.cmd("Proud auth")
+  test.eq(auth, session.auth_state, "repeated auth focuses the same modal")
+  feature.submit(auth, "rejected-replacement")
+  test.eq("rejected-replacement", candidate, "validation uses the entered token")
+  test.eq("github_pat_valid", feature.read_token(token_path), "pending validation preserves the saved token")
+  test.eq(false, session.credentials_ready, "validation must finish before authentication succeeds")
+  validation_reply(false, { code = 401, message = "Bad credentials" })
+  test.truthy(vim.api.nvim_win_is_valid(auth.prompt_window), "rejected replacements keep the prompt open")
+  test.eq("github_pat_valid", feature.read_token(token_path), "rejected replacements never overwrite credentials")
+  feature.submit(auth, "accepted-replacement")
+  validation_reply(true, {})
+  test.eq(nil, session.auth_state)
+  test.truthy(session.credentials_ready)
+  test.eq("accepted-replacement", session.options.token)
+  test.eq("accepted-replacement", feature.read_token(token_path))
+  test.eq(384, bit.band(vim.uv.fs_stat(token_path).mode, 511), "replacement remains owner-only")
+
+  vim.cmd("Proud auth")
+  vim.cmd("stopinsert")
+  auth = session.auth_state
+  test.eq(token_path, auth.token_path, "later reauthentication retains the configured save path")
+  feature.submit(auth, "cancelled-replacement")
+  auth.lifecycle.close()
+  test.eq(nil, session.auth_state, "closing the modal cancels reauthentication")
+  validation_reply(true, {})
+  test.eq("accepted-replacement", feature.read_token(token_path), "late success after cancellation cannot save a token")
+  test.eq(false, session.credentials_ready, "late success cannot authenticate a cancelled session")
+  require("proud.provider").default = original_default
+  feature.reset()
+  vim.fn.delete(token_path)
 end
