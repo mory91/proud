@@ -30,6 +30,9 @@ local M = {
 }
 
 local commands = {
+  auth = function()
+    session.auth()
+  end,
   prs = function(options)
     session.open_pull_requests(options)
   end,
@@ -90,7 +93,7 @@ function M.setup(options)
   vim.api.nvim_create_user_command("Proud", function(command_options)
     local subcommand = vim.split(command_options.args, "%s+", { trimempty = true })[1]
     if not subcommand then
-      vim.notify("Usage: Proud {prs|open|diff|compare|worktree|help|demo}", vim.log.levels.INFO)
+      vim.notify("Usage: Proud {auth|prs|open|diff|compare|worktree|help|demo}", vim.log.levels.INFO)
       return
     end
     local handler = commands[subcommand]

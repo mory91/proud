@@ -83,6 +83,8 @@ Before the first live GitHub scene, Proud resolves credentials in this order:
 
 If none is available or validation fails, Proud opens a centered credential modal. Token entry is hidden, validation is performed against the configured repository, and a successful token is saved with owner-only permissions under Neovim's state directory. Later scenes and later Neovim launches reuse it without asking again. Rejected tokens are never persisted or shown in the error.
 
+Run `:Proud auth` to replace an expired or rejected token. It clears Proud's cached login and opens the masked token prompt even when another credential is available. The replacement is validated against the configured repository before it is saved; rejection or cancellation leaves the saved file unchanged. After success, run `:Proud prs` to reload. Explicit setup tokens and environment variables still take precedence on future launches, so update or remove those separately if they contain an old token. This command does not change Git or GitHub CLI credentials.
+
 For a manually managed token:
 
 ```sh
@@ -94,6 +96,7 @@ Alternatively, configure a Git credential helper and leave token resolution to s
 ## Commands
 
 ```vim
+:Proud auth
 :Proud prs
 :Proud open 482
 :Proud diff 482
